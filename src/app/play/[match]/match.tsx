@@ -162,7 +162,7 @@ export default function Match() {
       <p className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-3xl text-white [text-shadow:3px_3px_0_#000]">{status}</p>
       {msg && <p className="absolute inset-x-0 bottom-16 text-center text-2xl text-[#ff5555]">{msg}</p>}
       {mySide && match?.status === "playing" && (
-        <button onClick={resign} className="mc-btn absolute bottom-4 right-4 z-10 !min-h-0 !px-3 !py-1 !text-xl">
+        <button onClick={resign} className="mc-btn !absolute bottom-4 right-4 z-10 !min-h-0 !px-3 !py-1 !text-xl">
           Resign
         </button>
       )}
