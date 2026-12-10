@@ -1,0 +1,13 @@
+{
+  "env": {
+    "REGISTRY_URL": "http://localhost:3000",
+    "REGISTRY_KEY": "paste-your-project-ingest-key",
+    "REGISTRY_FLOW": "Ship a ticket"
+  },
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node /ABSOLUTE/PATH/TO/harness/claude-code/hook.mjs", "timeout": 10 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node /ABSOLUTE/PATH/TO/harness/claude-code/hook.mjs", "timeout": 10 }] }],
+    "PostToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "node /ABSOLUTE/PATH/TO/harness/claude-code/hook.mjs", "timeout": 10 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node /ABSOLUTE/PATH/TO/harness/claude-code/hook.mjs", "timeout": 10 }] }]
+  }
+}

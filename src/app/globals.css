@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #050608;
+  --foreground: #e4e4e7;
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -12,15 +13,29 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgb(34 211 238 / 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(139 92 246 / 0.08), transparent 60%),
+    var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+code { font-family: var(--font-geist-mono), monospace; font-size: 0.92em; }
+
+/* dev graph */
+@keyframes glow { 0%, 100% { opacity: 0.15; transform: scale(0.9); } 50% { opacity: 0.45; transform: scale(1.25); } }
+.conflict-glow { animation: glow 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes breathe { 0%, 100% { opacity: 0.08; } 50% { opacity: 0.22; } }
+.agent-breathe { animation: breathe 2.4s ease-in-out infinite; }
+@keyframes dash { to { stroke-dashoffset: -20; } }
+.flow-dash { stroke-dasharray: 6 4; animation: dash 0.6s linear infinite; }
+
+/* log stream */
+@keyframes event-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.event-in { animation: event-in 0.35s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .conflict-glow, .agent-breathe, .flow-dash, .event-in { animation: none; }
 }
