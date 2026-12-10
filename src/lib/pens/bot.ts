@@ -3,7 +3,7 @@ import { PEN, edgeDistance, initPhysics, loserAfter, other, simulateInstant, typ
 export type Difficulty = "easy" | "normal" | "hard";
 
 export const DIFFICULTY: Record<Difficulty, { label: string; samples: number; aimJitter: number; powerJitter: number }> = {
-  easy: { label: "Easy", samples: 6, aimJitter: 0.2, powerJitter: 0.18 },
+  easy: { label: "Easy", samples: 4, aimJitter: 0.38, powerJitter: 0.3 },
   normal: { label: "Normal", samples: 22, aimJitter: 0.07, powerJitter: 0.07 },
   hard: { label: "Hard", samples: 48, aimJitter: 0.015, powerJitter: 0.02 },
 };

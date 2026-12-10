@@ -47,8 +47,18 @@ export default function Arena({ mySide, canShoot, turn, names, onShot, onAim, on
         const fell = { host: false, guest: false };
         let n = 0;
         return new Promise<PenState>((resolve) => {
-          const tick = () => {
-            sim.step();
+          // Real-time stepping: slow or throttled devices catch up instead of playing in slow motion
+          let last = performance.now();
+          let acc = 0;
+          const tick = (now: number) => {
+            acc += Math.min((now - last) / 1000, 0.5);
+            last = now;
+            let steps = 0;
+            while (acc >= 1 / 60 && steps < 40 && !sim.settled()) {
+              sim.step();
+              acc -= 1 / 60;
+              steps++;
+            }
             const s = sim.state();
             for (const k of ["host", "guest"] as Side[]) {
               if (s.fell?.[k] && !fell[k]) {

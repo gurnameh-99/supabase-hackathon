@@ -24,6 +24,7 @@ export default function Match() {
   const matchRef = useRef<PenMatch | null>(null);
   const local = useRef(false); // our own shot is being simulated
   const lastAim = useRef(0);
+  const lastFrame = useRef(0);
 
   const applyMatch = useCallback((m: PenMatch) => {
     const first = !matchRef.current;
@@ -80,8 +81,11 @@ export default function Match() {
     local.current = true;
     setShooting(true);
     channel.current?.send({ type: "broadcast", event: "aim", payload: null });
-    const final = await api.current.play(shot, (s, n) => {
-      if (n % 3 === 0) channel.current?.send({ type: "broadcast", event: "frame", payload: s });
+    const final = await api.current.play(shot, (s) => {
+      const now = performance.now();
+      if (now - lastFrame.current < 50) return; // ~20 network frames/s; receivers interpolate
+      lastFrame.current = now;
+      channel.current?.send({ type: "broadcast", event: "frame", payload: s });
     });
     channel.current?.send({ type: "broadcast", event: "frame", payload: final });
     const loser = loserAfter(mySide, final);
