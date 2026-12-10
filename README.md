@@ -3,6 +3,8 @@
 Flick your pen. Clack. Knock theirs off the desk. A 3D pen-fighting game with real physics,
 chess.com-style online matchmaking with Elo ratings, and a computer opponent. Built on Supabase for Builder Day.
 
+**Play it live: https://pen-fight-nu.vercel.app** (auto-deploys from `main`)
+
 - **Play Online** (`/play/online`): one click, matched with whoever is searching (Postgres `FOR UPDATE SKIP LOCKED` queue).
 - **Play vs Computer** (`/play/computer`): the CPU simulates candidate flicks with the same physics engine and picks the best (Easy / Normal / Hard).
 - **Live**: shooter streams physics frames + aim over Realtime Broadcast; turns/results via Postgres Changes; Presence shows opponent + spectators.
