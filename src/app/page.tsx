@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Leaderboard, Splash } from "@/components/pens/landing-bits";
 
-// The Office (official GIPHY account), via GIPHY's embed — swap the id to change the clip.
-const OFFICE_PEN_GIF = "MMgt72YOkSquFaBR2c";
+// The Office (official GIPHY account), via GIPHY's embed — swap an id to change a clip.
+const OFFICE_GIFS = [
+  { id: "1kWzRVPZ957D9eZxqs", title: "The Office, S2E6 The Fight: Michael vs Dwight at the dojo", caption: "The original office fight (S2E6)." },
+  { id: "MMgt72YOkSquFaBR2c", title: "The Office: Creed and a pen", caption: "Creed knows: pens are serious business." },
+];
 const REPO = "https://github.com/gurnameh-99/supabase-hackathon";
 
 export default function Landing() {
@@ -28,23 +31,28 @@ export default function Landing() {
         </p>
 
         <div className="grid w-full items-start gap-8 lg:grid-cols-[1fr_440px_1fr]">
-          {/* GIF */}
-          <figure className="mc-panel order-2 p-3 lg:order-1">
-            <div className="relative w-full overflow-hidden border-[3px] border-black" style={{ aspectRatio: "4 / 3" }}>
-              <iframe
-                src={`https://giphy.com/embed/${OFFICE_PEN_GIF}`}
-                title="The Office: Creed and a pen"
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                allowFullScreen
-              />
-            </div>
-            <figcaption className="mt-2 flex items-center justify-between text-xl text-zinc-400">
-              <span>Creed knows: pens are serious business.</span>
-              <a href={`https://giphy.com/gifs/${OFFICE_PEN_GIF}`} className="underline" target="_blank" rel="noreferrer">
-                via GIPHY
-              </a>
-            </figcaption>
-          </figure>
+          {/* GIFs */}
+          <div className="order-2 flex flex-col gap-6 lg:order-1">
+            {OFFICE_GIFS.map((g) => (
+              <figure key={g.id} className="mc-panel p-3">
+                <div className="relative w-full overflow-hidden border-[3px] border-black bg-black" style={{ aspectRatio: "4 / 3" }}>
+                  <iframe
+                    src={`https://giphy.com/embed/${g.id}`}
+                    title={g.title}
+                    loading="lazy"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    allowFullScreen
+                  />
+                </div>
+                <figcaption className="mt-2 flex items-center justify-between gap-2 text-xl text-zinc-400">
+                  <span>{g.caption}</span>
+                  <a href={`https://giphy.com/gifs/${g.id}`} className="shrink-0 underline" target="_blank" rel="noreferrer">
+                    via GIPHY
+                  </a>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
 
           {/* Main menu */}
           <nav className="order-1 flex flex-col gap-4 lg:order-2">
