@@ -1,3 +1,22 @@
+# Pen Fight 3D
+
+Flick your pen. Clack. Knock theirs off the desk. A 3D pen-fighting game with real physics,
+chess.com-style online matchmaking with Elo ratings, and a computer opponent. Built on Supabase for Builder Day.
+
+- **Play Online** (`/play/online`): one click, matched with whoever is searching (Postgres `FOR UPDATE SKIP LOCKED` queue).
+- **Play vs Computer** (`/play/computer`): the CPU simulates candidate flicks with the same physics engine and picks the best (Easy / Normal / Hard).
+- **Live**: shooter streams physics frames + aim over Realtime Broadcast; turns/results via Postgres Changes; Presence shows opponent + spectators.
+- **Fair**: turns and results only change through `security definer` RPCs that check it is your turn; Elo is computed in Postgres.
+- **Stack**: Next.js 16, Supabase (Auth anonymous sign-ins, Postgres + RLS, Realtime), Rapier 3D (WASM physics), three.js.
+
+### Setup for Pen Fight
+1. `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+2. Supabase SQL Editor: run `supabase/migrations/0003_pen_fight.sql`.
+3. Authentication → Providers → enable **Anonymous sign-ins**.
+4. `npm install && npm run dev` → http://localhost:3000
+
+---
+
 # Hivemind (working title): shared memory for your coding agents
 
 You're running 5 tickets in parallel across Claude Code, Codex and Cursor, each in its own worktree. They still
