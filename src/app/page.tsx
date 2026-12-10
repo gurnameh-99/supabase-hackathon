@@ -3,7 +3,7 @@ import { Leaderboard, Splash } from "@/components/pens/landing-bits";
 
 // The Office (official GIPHY account), via GIPHY's embed — swap an id to change a clip.
 const OFFICE_GIFS = [
-  { id: "1kWzRVPZ957D9eZxqs", title: "The Office, S2E6 The Fight: Michael vs Dwight at the dojo", caption: "The original office fight (S2E6)." },
+  { id: "1kWzRVPZ957D9eZxqs", title: "The Office, S2E6 The Fight: Michael vs Dwight at the dojo", caption: "Michael vs Dwight. Should have settled it with pens." },
   { id: "MMgt72YOkSquFaBR2c", title: "The Office: Creed and a pen", caption: "Creed knows: pens are serious business." },
 ];
 const REPO = "https://github.com/gurnameh-99/supabase-hackathon";
