@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { pixelFonts } from "@/lib/pens/fonts";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,15 +14,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hivemind · agent registry",
-  description: "Shared memory and conflict radar for parallel coding agents, built on Supabase",
+  title: "Pen Fight 3D",
+  description: "Flick your pen. Knock theirs off the desk. Real 3D physics, online matchmaking, built on Supabase.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${pixelFonts} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

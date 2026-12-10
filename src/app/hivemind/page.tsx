@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+export const metadata: Metadata = { title: "Hivemind · agent registry" };
 import { Dashboard } from "@/components/dashboard";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { APP_NAME } from "@/components/theme";

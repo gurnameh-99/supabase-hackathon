@@ -1,6 +1,14 @@
--- Pen Fight: rooms, player stats (leaderboard), and turn RPCs.
+-- Pen Fight: players (Elo leaderboard), matchmaking queue, matches, and turn RPCs.
 -- Run in Supabase Dashboard → SQL Editor. Safe to re-run.
 -- Also enable: Authentication → Providers → Anonymous sign-ins (players join as guests).
+
+-- ───────────── Clean up the old room-based version (if it was ever run) ─────────────
+drop function if exists public.pen_create_room();
+drop function if exists public.pen_join_room(uuid);
+drop function if exists public.pen_rematch(uuid);
+drop function if exists public.pen_leave(uuid);
+drop function if exists public.pen_end_turn(uuid, jsonb, uuid);
+drop table if exists public.pen_rooms;
 
 -- ───────────── Tables ─────────────
 create table if not exists public.pen_players (
@@ -10,39 +18,50 @@ create table if not exists public.pen_players (
   losses int not null default 0,
   updated_at timestamptz not null default now()
 );
+alter table public.pen_players add column if not exists rating int not null default 1000;
+alter table public.pen_players add column if not exists bot_wins int not null default 0;
+alter table public.pen_players add column if not exists bot_losses int not null default 0;
 
-create table if not exists public.pen_rooms (
+create table if not exists public.pen_queue (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  queued_at timestamptz not null default now()
+);
+
+create table if not exists public.pen_matches (
   id uuid primary key default gen_random_uuid(),
-  code text not null unique default upper(substr(md5(random()::text), 1, 5)),
   host_id uuid not null references auth.users (id) on delete cascade,
   host_name text not null,
-  guest_id uuid references auth.users (id) on delete set null,
-  guest_name text,
-  status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished')),
-  turn uuid,                -- whose flick it is
-  state jsonb,              -- { host: {x,y,a}, guest: {x,y,a} } ; null = starting positions
+  host_rating int not null,
+  guest_id uuid not null references auth.users (id) on delete cascade,
+  guest_name text not null,
+  guest_rating int not null,
+  status text not null default 'playing' check (status in ('playing', 'finished')),
+  turn uuid,                 -- whose flick it is
+  state jsonb,               -- { host: {p,q}, guest: {p,q}, fell } ; null = starting positions
   winner_id uuid,
+  rating_delta int,          -- Elo points the winner gained
   shots int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create index if not exists pen_rooms_updated_idx on public.pen_rooms (updated_at desc);
+create index if not exists pen_matches_players_idx on public.pen_matches (host_id, guest_id, status);
 
--- RLS: everyone can read; all writes go through the security-definer RPCs below.
+-- RLS: everyone can read players/matches; the queue is private; all writes go through RPCs.
 alter table public.pen_players enable row level security;
-alter table public.pen_rooms enable row level security;
+alter table public.pen_queue enable row level security;
+alter table public.pen_matches enable row level security;
 
 drop policy if exists "pen_players readable" on public.pen_players;
 create policy "pen_players readable" on public.pen_players for select using (true);
-drop policy if exists "pen_rooms readable" on public.pen_rooms;
-create policy "pen_rooms readable" on public.pen_rooms for select using (true);
+drop policy if exists "pen_matches readable" on public.pen_matches;
+create policy "pen_matches readable" on public.pen_matches for select using (true);
 
-grant select on public.pen_players, public.pen_rooms to anon, authenticated;
+grant select on public.pen_players, public.pen_matches to anon, authenticated;
 
--- Realtime (lobby list, room state, leaderboard)
+-- Realtime: match updates (turns) and the leaderboard
 do $$
 begin
-  begin alter publication supabase_realtime add table public.pen_rooms; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.pen_matches; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.pen_players; exception when duplicate_object then null; end;
 end $$;
 
@@ -60,101 +79,117 @@ begin
   return r;
 end $$;
 
-create or replace function public.pen_create_room()
-returns public.pen_rooms
+-- Matchmaking, chess.com style. Call every ~2s while searching (it doubles as a heartbeat).
+-- Returns your match once you have one, otherwise null.
+create or replace function public.pen_find_match()
+returns public.pen_matches
 language plpgsql security definer set search_path = ''
 as $$
-declare r public.pen_rooms; v_name text;
+declare me public.pen_players; opp public.pen_players; q public.pen_queue; m public.pen_matches;
 begin
-  select name into v_name from public.pen_players where id = auth.uid();
-  if v_name is null then raise exception 'set a name first'; end if;
-  insert into public.pen_rooms (host_id, host_name) values (auth.uid(), v_name) returning * into r;
-  return r;
+  select * into me from public.pen_players where id = auth.uid();
+  if me.id is null then raise exception 'set a name first'; end if;
+
+  -- Already matched (the other player paired us)?
+  select * into m from public.pen_matches
+   where status = 'playing' and auth.uid() in (host_id, guest_id) and updated_at > now() - interval '15 minutes'
+   order by created_at desc limit 1;
+  if m.id is not null then
+    delete from public.pen_queue where user_id = auth.uid();
+    return m;
+  end if;
+
+  -- Grab the longest-waiting live opponent; SKIP LOCKED so two searchers never take the same one
+  select * into q from public.pen_queue
+   where user_id <> auth.uid() and queued_at > now() - interval '8 seconds'
+   order by queued_at limit 1
+   for update skip locked;
+
+  if q.user_id is null then
+    insert into public.pen_queue (user_id) values (auth.uid())
+    on conflict (user_id) do update set queued_at = now();
+    return null;
+  end if;
+
+  select * into opp from public.pen_players where id = q.user_id;
+  delete from public.pen_queue where user_id in (q.user_id, auth.uid());
+  insert into public.pen_matches (host_id, host_name, host_rating, guest_id, guest_name, guest_rating, turn)
+  values (opp.id, opp.name, opp.rating, me.id, me.name, me.rating,
+          case when random() < 0.5 then opp.id else me.id end)
+  returning * into m;
+  return m;
 end $$;
 
-create or replace function public.pen_join_room(p_room uuid)
-returns public.pen_rooms
-language plpgsql security definer set search_path = ''
-as $$
-declare r public.pen_rooms; v_name text;
-begin
-  select name into v_name from public.pen_players where id = auth.uid();
-  if v_name is null then raise exception 'set a name first'; end if;
-  -- Atomic: only one guest can claim the seat
-  update public.pen_rooms
-     set guest_id = auth.uid(), guest_name = v_name, status = 'playing',
-         turn = host_id, state = null, winner_id = null, shots = 0, updated_at = now()
-   where id = p_room and status = 'waiting' and guest_id is null and host_id <> auth.uid()
-  returning * into r;
-  if r.id is null then raise exception 'room is not open'; end if;
-  return r;
-end $$;
+create or replace function public.pen_cancel_search()
+returns void
+language sql security definer set search_path = ''
+as $$ delete from public.pen_queue where user_id = auth.uid(); $$;
 
--- Called by the shooter once pens stop moving. p_loser = the player whose pen fell off (or null).
-create or replace function public.pen_end_turn(p_room uuid, p_state jsonb, p_loser uuid default null)
-returns public.pen_rooms
+-- Elo settlement shared by end_turn and forfeit
+create or replace function public.pen_settle(p_match uuid, p_winner uuid, p_loser uuid)
+returns public.pen_matches
 language plpgsql security definer set search_path = ''
 as $$
-declare r public.pen_rooms; v_winner uuid;
+declare rw int; rl int; delta int; m public.pen_matches;
 begin
-  select * into r from public.pen_rooms where id = p_room for update;
-  if r.id is null or r.status <> 'playing' then raise exception 'not playing'; end if;
-  if r.turn is distinct from auth.uid() then raise exception 'not your turn'; end if;
+  select rating into rw from public.pen_players where id = p_winner;
+  select rating into rl from public.pen_players where id = p_loser;
+  delta := greatest(1, round(32 * (1 - 1 / (1 + power(10, (rl - rw) / 400.0)))));
+  update public.pen_players set wins = wins + 1, rating = rating + delta, updated_at = now() where id = p_winner;
+  update public.pen_players set losses = losses + 1, rating = greatest(100, rating - delta), updated_at = now() where id = p_loser;
+  update public.pen_matches
+     set status = 'finished', winner_id = p_winner, rating_delta = delta, turn = null, updated_at = now()
+   where id = p_match returning * into m;
+  return m;
+end $$;
+revoke execute on function public.pen_settle(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- Called by the shooter once the pens stop. p_loser = the player whose pen fell off (or null).
+create or replace function public.pen_end_turn(p_match uuid, p_state jsonb, p_loser uuid default null)
+returns public.pen_matches
+language plpgsql security definer set search_path = ''
+as $$
+declare m public.pen_matches;
+begin
+  select * into m from public.pen_matches where id = p_match for update;
+  if m.id is null or m.status <> 'playing' then raise exception 'match is over'; end if;
+  if m.turn is distinct from auth.uid() then raise exception 'not your turn'; end if;
+
+  update public.pen_matches set state = p_state, shots = shots + 1, updated_at = now(),
+         turn = case when turn = host_id then guest_id else host_id end
+   where id = p_match returning * into m;
 
   if p_loser is not null then
-    if p_loser not in (r.host_id, r.guest_id) then raise exception 'bad loser'; end if;
-    v_winner := case when p_loser = r.host_id then r.guest_id else r.host_id end;
-    update public.pen_rooms
-       set status = 'finished', winner_id = v_winner, state = p_state, turn = null,
-           shots = shots + 1, updated_at = now()
-     where id = p_room returning * into r;
-    update public.pen_players set wins = wins + 1, updated_at = now() where id = v_winner;
-    update public.pen_players set losses = losses + 1, updated_at = now() where id = p_loser;
-  else
-    update public.pen_rooms
-       set state = p_state, shots = shots + 1, updated_at = now(),
-           turn = case when turn = host_id then guest_id else host_id end
-     where id = p_room returning * into r;
+    if p_loser not in (m.host_id, m.guest_id) then raise exception 'bad loser'; end if;
+    m := public.pen_settle(p_match, case when p_loser = m.host_id then m.guest_id else m.host_id end, p_loser);
   end if;
-  return r;
+  return m;
 end $$;
 
--- Either player starts a new round after a finish; the loser flicks first.
-create or replace function public.pen_rematch(p_room uuid)
-returns public.pen_rooms
+create or replace function public.pen_forfeit(p_match uuid)
+returns public.pen_matches
 language plpgsql security definer set search_path = ''
 as $$
-declare r public.pen_rooms;
+declare m public.pen_matches;
 begin
-  update public.pen_rooms
-     set status = 'playing', state = null, shots = 0, updated_at = now(),
-         turn = case when winner_id = host_id then guest_id else host_id end, winner_id = null
-   where id = p_room and status = 'finished' and auth.uid() in (host_id, guest_id)
-  returning * into r;
-  if r.id is null then raise exception 'cannot rematch'; end if;
-  return r;
+  select * into m from public.pen_matches where id = p_match for update;
+  if m.id is null or m.status <> 'playing' or auth.uid() not in (m.host_id, m.guest_id) then return m; end if;
+  return public.pen_settle(p_match, case when auth.uid() = m.host_id then m.guest_id else m.host_id end, auth.uid());
 end $$;
 
--- Leaving: host leaving an empty room deletes it; leaving mid-game forfeits.
-create or replace function public.pen_leave(p_room uuid)
+-- Games against the computer count separately (they don't move your rating)
+create or replace function public.pen_record_bot(p_won boolean)
 returns void
-language plpgsql security definer set search_path = ''
+language sql security definer set search_path = ''
 as $$
-declare r public.pen_rooms; v_winner uuid;
-begin
-  select * into r from public.pen_rooms where id = p_room for update;
-  if r.id is null or auth.uid() not in (r.host_id, coalesce(r.guest_id, r.host_id)) then return; end if;
-  if r.status = 'waiting' then
-    delete from public.pen_rooms where id = p_room;
-  elsif r.status = 'playing' then
-    v_winner := case when auth.uid() = r.host_id then r.guest_id else r.host_id end;
-    update public.pen_rooms set status = 'finished', winner_id = v_winner, turn = null, updated_at = now() where id = p_room;
-    update public.pen_players set wins = wins + 1 where id = v_winner;
-    update public.pen_players set losses = losses + 1 where id = auth.uid();
-  end if;
-end $$;
+  update public.pen_players
+     set bot_wins = bot_wins + case when p_won then 1 else 0 end,
+         bot_losses = bot_losses + case when p_won then 0 else 1 end,
+         updated_at = now()
+   where id = auth.uid();
+$$;
 
-revoke execute on function public.pen_set_name(text), public.pen_create_room(), public.pen_join_room(uuid),
-  public.pen_end_turn(uuid, jsonb, uuid), public.pen_rematch(uuid), public.pen_leave(uuid) from public, anon;
-grant execute on function public.pen_set_name(text), public.pen_create_room(), public.pen_join_room(uuid),
-  public.pen_end_turn(uuid, jsonb, uuid), public.pen_rematch(uuid), public.pen_leave(uuid) to authenticated;
+revoke execute on function public.pen_set_name(text), public.pen_find_match(), public.pen_cancel_search(),
+  public.pen_end_turn(uuid, jsonb, uuid), public.pen_forfeit(uuid), public.pen_record_bot(boolean) from public, anon;
+grant execute on function public.pen_set_name(text), public.pen_find_match(), public.pen_cancel_search(),
+  public.pen_end_turn(uuid, jsonb, uuid), public.pen_forfeit(uuid), public.pen_record_bot(boolean) to authenticated;

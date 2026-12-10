@@ -5,17 +5,19 @@ import { createClient } from "@/lib/supabase/client";
 
 const NAME_KEY = "pen-fight-name";
 
-export type PenRoom = {
+export type PenMatch = {
   id: string;
-  code: string;
   host_id: string;
   host_name: string;
-  guest_id: string | null;
-  guest_name: string | null;
-  status: "waiting" | "playing" | "finished";
+  host_rating: number;
+  guest_id: string;
+  guest_name: string;
+  guest_rating: number;
+  status: "playing" | "finished";
   turn: string | null;
-  state: import("./game").PenState | null;
+  state: import("./physics").PenState | null;
   winner_id: string | null;
+  rating_delta: number | null;
   shots: number;
   updated_at: string;
 };
