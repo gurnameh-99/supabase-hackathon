@@ -85,7 +85,7 @@ export default function Lobby() {
           <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
             <span className="text-sky-400">Pen</span> <span className="text-pink-400">Fight</span>
           </h1>
-          <p className="mt-1 text-zinc-400">Flick your pen. Knock theirs off the desk. Live, 1v1, anyone can watch.</p>
+          <p className="mt-1 text-zinc-400">Flick your pen. Knock theirs off the desk. Live, 1v1, anyone can watch. <a href="/pens/practice" className="text-sky-400 underline">Practice offline</a></p>
         </div>
         <div className="flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-300">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> {online} online
